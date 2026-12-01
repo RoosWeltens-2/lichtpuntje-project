@@ -12,8 +12,8 @@ main {
 
 body {
   overflow: hidden;
-  color: #f4f1de;
-  background: #10131c;
+  color: #314638;
+  background: #cfe8f3;
   font-family: system-ui, sans-serif;
 }
 
@@ -28,9 +28,19 @@ body {
   bottom: 1.5rem;
   left: 50%;
   margin: 0;
-  color: rgb(244 241 222 / 70%);
+  padding: 0.85rem 1.2rem;
+  border: 0;
+  border-radius: 999px;
+  color: #314638;
+  background: rgb(255 255 255 / 82%);
+  box-shadow: 0 0.4rem 1.5rem rgb(41 66 50 / 14%);
+  pointer-events: none;
   font-size: 0.8rem;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   transform: translateX(-50%);
+}
+
+#scene:focus-visible {
+  outline: none;
 }
