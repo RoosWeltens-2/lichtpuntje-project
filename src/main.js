@@ -1,22 +1,33 @@
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './style.css';
 
 const canvas = document.querySelector('#scene');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#10131c');
+const skyColor = '#cfe8f3';
+scene.background = new THREE.Color(skyColor);
+scene.fog = new THREE.Fog(skyColor, 45, 170);
 
 const camera = new THREE.PerspectiveCamera(
   45,
   window.innerWidth / window.innerHeight,
   0.1,
-  100,
+  220,
 );
-camera.position.set(3, 2, 5);
-camera.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.rotateSpeed = 0.6;
+controls.zoomSpeed = 0.8;
+controls.enablePan = false;
+controls.minDistance = 18;
+controls.maxDistance = 120;
+controls.maxPolarAngle = Math.PI / 2 - 0.05;
 
 scene.add(new THREE.AmbientLight(0xffffff, 1.5));
 
@@ -24,11 +35,83 @@ const keyLight = new THREE.DirectionalLight(0xffffff, 3);
 keyLight.position.set(2, 3, 4);
 scene.add(keyLight);
 
-const cube = new THREE.Mesh(
-  new THREE.BoxGeometry(1.5, 1.5, 1.5),
-  new THREE.MeshStandardMaterial({ color: '#f4a261', roughness: 0.35 }),
+const terrainSize = 180;
+const terrainSegments = 192;
+const terrainGeometry = new THREE.PlaneGeometry(
+  terrainSize,
+  terrainSize,
+  terrainSegments,
+  terrainSegments,
 );
-scene.add(cube);
+const terrainPositions = terrainGeometry.attributes.position;
+const terrainHeights = new Float32Array(terrainPositions.count);
+
+const hills = [
+  { x: -24, z: -12, height: 17, width: 16 },
+  { x: 3, z: -34, height: 22, width: 16 },
+  { x: 31, z: -12, height: 17, width: 16 },
+  { x: -28, z: 18, height: 16, width: 16 },
+  { x: 10, z: 36, height: 16, width: 19 },
+];
+
+function getTerrainHeight(x, z) {
+  const rollingGround = 0.8 * Math.sin(x * 0.055) * Math.cos(z * 0.05);
+  const hillHeight = hills.reduce((height, hill) => {
+    const distanceX = (x - hill.x) / hill.width;
+    const distanceZ = (z - hill.z) / hill.width;
+    return height + hill.height * Math.exp(-0.5 * (distanceX ** 2 + distanceZ ** 2));
+  }, 0);
+
+  return rollingGround + hillHeight;
+}
+
+for (let index = 0; index < terrainPositions.count; index += 1) {
+  const x = terrainPositions.getX(index);
+  const z = terrainPositions.getY(index);
+  const height = getTerrainHeight(x, z);
+  terrainPositions.setZ(index, height);
+  terrainHeights[index] = height;
+}
+
+const highestPoint = terrainHeights.reduce(
+  (highest, height) => Math.max(highest, height),
+  -Infinity,
+);
+controls.target.set(0, highestPoint + 1, 0);
+camera.position.set(0, highestPoint + 40, 65);
+controls.update();
+
+terrainPositions.needsUpdate = true;
+terrainGeometry.rotateX(-Math.PI / 2);
+terrainGeometry.computeVertexNormals();
+
+const lowlandColor = new THREE.Color('#789c59');
+const hilltopColor = new THREE.Color('#a6c76d');
+const terrainColor = new THREE.Color();
+const terrainColors = new Float32Array(terrainPositions.count * 3);
+
+for (let index = 0; index < terrainPositions.count; index += 1) {
+  terrainColor.copy(lowlandColor).lerp(
+    hilltopColor,
+    THREE.MathUtils.smoothstep(terrainHeights[index], 1, 18),
+  );
+  terrainColor.toArray(terrainColors, index * 3);
+}
+
+terrainGeometry.setAttribute(
+  'color',
+  new THREE.BufferAttribute(terrainColors, 3),
+);
+
+const ground = new THREE.Mesh(
+  terrainGeometry,
+  new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    roughness: 0.95,
+    vertexColors: true,
+  }),
+);
+scene.add(ground);
 
 function resize() {
   const width = window.innerWidth;
@@ -41,8 +124,7 @@ function resize() {
 window.addEventListener('resize', resize);
 
 function animate() {
-  cube.rotation.x += 0.004;
-  cube.rotation.y += 0.007;
+  controls.update();
   renderer.render(scene, camera);
 }
 
