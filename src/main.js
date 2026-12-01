@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 
 const canvas = document.querySelector('#scene');
 const scene = new THREE.Scene();
+new GLTFLoader().load('/models/achtergrond.glb', (gltf) => {
+  scene.add(gltf.scene);
+});
+
 const skyColor = '#cfe8f3';
 scene.background = new THREE.Color(skyColor);
 scene.fog = new THREE.Fog(skyColor, 45, 170);
