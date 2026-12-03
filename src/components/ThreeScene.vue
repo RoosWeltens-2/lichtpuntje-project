@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createFlower } from './flower.js';
 
 const canvas = ref(null);
 
@@ -75,7 +76,7 @@ onMounted(() => {
   controls.rotateSpeed = 0.6;
   controls.zoomSpeed = 0.8;
   controls.enablePan = false;
-  controls.minDistance = 18;
+  controls.minDistance = 12;
   controls.maxDistance = 120;
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
 
@@ -162,6 +163,47 @@ onMounted(() => {
     }),
   );
   scene.add(ground);
+
+  const flowerColors = ['#f3c6d6', '#e4d0f0', '#f4dfad', '#d2e8d7', '#f2cdbd'];
+  const flowers = new THREE.Group();
+  const flowerPlacements = [];
+  let placementAttempts = 0;
+
+  while (flowerPlacements.length < 20 && placementAttempts < 5000) {
+    placementAttempts += 1;
+    const x = (Math.random() - 0.5) * 56;
+    const z = Math.random() * 40;
+    const y = getTerrainHeight(x, -z);
+
+    if (y > 18) {
+      continue;
+    }
+
+    const scale = 1.6 + Math.random() * 0.2;
+    const spacing = 4.5;
+    const overlaps = flowerPlacements.some(
+      (position) => Math.hypot(position.x - x, position.z - z) < spacing,
+    );
+
+    if (overlaps) {
+      continue;
+    }
+
+    flowerPlacements.push({ x, z });
+    const flower = createFlower({
+      petalColor: flowerColors[Math.floor(Math.random() * flowerColors.length)],
+      scale,
+    });
+    flower.position.set(x, y, z);
+    flower.rotation.y = Math.random() * Math.PI * 2;
+    flowers.add(flower);
+  }
+
+  if (flowerPlacements.length < 20) {
+    console.error('Kon niet alle bloemen op genoeg afstand van elkaar plaatsen.');
+  }
+
+  scene.add(flowers);
 
   resize = () => {
     const width = window.innerWidth;
