@@ -2,14 +2,38 @@ import * as THREE from 'three';
 
 const up = new THREE.Vector3(0, 1, 0);
 
-function createPetalGeometry() {
+function createPetalGeometry(thickness = 0) {
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
   shape.quadraticCurveTo(0.09, 0.1, 0.09, 0.23);
   shape.quadraticCurveTo(0.08, 0.38, 0, 0.44);
   shape.quadraticCurveTo(-0.08, 0.38, -0.09, 0.23);
   shape.quadraticCurveTo(-0.09, 0.1, 0, 0);
+
+  if (thickness > 0) {
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+      depth: thickness,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      bevelSize: 0.007,
+      bevelThickness: 0.008,
+      curveSegments: 8,
+      steps: 1,
+    });
+    geometry.translate(0, 0, -thickness / 2);
+    return geometry;
+  }
+
   return new THREE.ShapeGeometry(shape, 8);
+}
+
+export function createPetalQuaternion(angle, direction) {
+  const xAxis = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
+  const yAxis = direction.clone().normalize();
+  const zAxis = new THREE.Vector3().crossVectors(xAxis, yAxis).normalize();
+  const basis = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
+
+  return new THREE.Quaternion().setFromRotationMatrix(basis);
 }
 
 export function createFlower({ petalColor, scale = 1 }) {
@@ -69,15 +93,16 @@ export function createFlower({ petalColor, scale = 1 }) {
 
   const budCenter = new THREE.Mesh(
     new THREE.SphereGeometry(0.13, 12, 10),
-    petalMaterial,
+    petalMaterial.clone(),
   );
+  budCenter.name = 'flower-center';
   budCenter.position.y = 0.99;
   budCenter.scale.set(0.9, 1.2, 0.9);
   flower.add(budCenter);
 
   for (let index = 0; index < 6; index += 1) {
     const angle = (index / 6) * Math.PI * 2;
-    const petal = new THREE.Mesh(createPetalGeometry(), petalMaterial);
+    const petal = new THREE.Mesh(createPetalGeometry(0.035), petalMaterial);
     const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     const direction = new THREE.Vector3(
       -radial.x * 0.22,
@@ -87,7 +112,7 @@ export function createFlower({ petalColor, scale = 1 }) {
 
     petal.name = `petal-${index + 1}`;
     petal.position.set(radial.x * 0.055, 0.96, radial.z * 0.055);
-    petal.quaternion.setFromUnitVectors(up, direction);
+    petal.quaternion.copy(createPetalQuaternion(angle, direction));
     flower.add(petal);
   }
 
