@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bloomFlower, disposeBloomEffects, updateBloomEffects } from './bloom.js';
 import { createFlower } from './flower.js';
+import { setupLighting } from './lighting.js';
 
 const canvas = ref(null);
 
@@ -19,6 +20,9 @@ let isUnmounted = false;
 function disposeResources(root) {
   root.traverse((object) => {
     object.geometry?.dispose();
+    if (object.isLight) {
+      object.shadow?.dispose();
+    }
 
     const materials = Array.isArray(object.material)
       ? object.material
@@ -39,6 +43,7 @@ function disposeResources(root) {
 
 onMounted(() => {
   scene = new THREE.Scene();
+  const updateLighting = setupLighting(scene);
 
   const loader = new GLTFLoader();
   loader.load(
@@ -49,6 +54,12 @@ onMounted(() => {
         return;
       }
 
+      gltf.scene.traverse((object) => {
+        if (object.isMesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
+      });
       scene.add(gltf.scene);
     },
     undefined,
@@ -56,10 +67,6 @@ onMounted(() => {
       console.error('Kon de 3D-achtergrond niet laden:', error);
     },
   );
-
-  const skyColor = '#cfe8f3';
-  scene.background = new THREE.Color(skyColor);
-  scene.fog = new THREE.Fog(skyColor, 45, 170);
 
   camera = new THREE.PerspectiveCamera(
     45,
@@ -71,6 +78,11 @@ onMounted(() => {
   renderer = new THREE.WebGLRenderer({ canvas: canvas.value, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -81,12 +93,6 @@ onMounted(() => {
   controls.minDistance = 12;
   controls.maxDistance = 120;
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
-
-  scene.add(new THREE.AmbientLight(0xffffff, 1.5));
-
-  const keyLight = new THREE.DirectionalLight(0xffffff, 3);
-  keyLight.position.set(2, 3, 4);
-  scene.add(keyLight);
 
   const terrainSize = 180;
   const terrainSegments = 192;
@@ -164,6 +170,8 @@ onMounted(() => {
       vertexColors: true,
     }),
   );
+  ground.castShadow = true;
+  ground.receiveShadow = true;
   scene.add(ground);
 
   const flowerColors = ['#f3c6d6', '#e4d0f0', '#f4dfad', '#d2e8d7', '#f2cdbd'];
@@ -205,6 +213,12 @@ onMounted(() => {
     console.error('Kon niet alle bloemen op genoeg afstand van elkaar plaatsen.');
   }
 
+  flowers.traverse((object) => {
+    if (object.isMesh) {
+      object.castShadow = true;
+      object.receiveShadow = true;
+    }
+  });
   scene.add(flowers);
 
   const raycaster = new THREE.Raycaster();
@@ -243,6 +257,7 @@ onMounted(() => {
 
   function animate(now) {
     controls.update();
+    updateLighting(camera);
     updateBloomEffects(now);
     renderer.render(scene, camera);
   }
