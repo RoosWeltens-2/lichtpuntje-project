@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bloomFlower, disposeBloomEffects, updateBloomEffects } from './bloom.js';
 import { createFlower } from './flower.js';
 
 const canvas = ref(null);
@@ -12,6 +13,7 @@ let camera;
 let renderer;
 let controls;
 let resize;
+let handleFlowerClick;
 let isUnmounted = false;
 
 function disposeResources(root) {
@@ -205,6 +207,30 @@ onMounted(() => {
 
   scene.add(flowers);
 
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  handleFlowerClick = (event) => {
+    const bounds = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+    pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+
+    const [hit] = raycaster.intersectObject(flowers, true);
+    if (!hit) {
+      return;
+    }
+
+    let flower = hit.object;
+    while (flower.parent && flower.parent !== flowers) {
+      flower = flower.parent;
+    }
+
+    if (flower.parent === flowers) {
+      bloomFlower(flower);
+    }
+  };
+  renderer.domElement.addEventListener('click', handleFlowerClick);
+
   resize = () => {
     const width = window.innerWidth;
     const height = window.innerHeight;
@@ -215,8 +241,9 @@ onMounted(() => {
 
   window.addEventListener('resize', resize);
 
-  function animate() {
+  function animate(now) {
     controls.update();
+    updateBloomEffects(now);
     renderer.render(scene, camera);
   }
 
@@ -226,8 +253,12 @@ onMounted(() => {
 onUnmounted(() => {
   isUnmounted = true;
   window.removeEventListener('resize', resize);
+  if (handleFlowerClick) {
+    renderer.domElement.removeEventListener('click', handleFlowerClick);
+  }
   renderer.setAnimationLoop(null);
   controls.dispose();
+  disposeBloomEffects();
   disposeResources(scene);
   renderer.dispose();
 });
