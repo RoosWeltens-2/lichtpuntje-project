@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bloomFlower, disposeBloomEffects, updateBloomEffects } from './bloom.js';
 import { createFlower } from './flower.js';
 import { setupLighting } from './lighting.js';
+import * as dat from 'dat.gui';
 
 const canvas = ref(null);
 
@@ -13,6 +14,7 @@ let scene;
 let camera;
 let renderer;
 let controls;
+let gui;
 let resize;
 let handleFlowerClick;
 let isUnmounted = false;
@@ -44,6 +46,15 @@ function disposeResources(root) {
 onMounted(() => {
   scene = new THREE.Scene();
   const updateLighting = setupLighting(scene);
+
+  // Zonlicht opzoeken dat in lighting.js is gemaakt
+  const sunLight = scene.children.find((object) => object.isDirectionalLight);
+
+  // dat.gui controlepaneel
+  gui = new dat.GUI();
+  gui.add(sunLight, 'intensity', 0, 5).name('Zon sterkte');
+  gui.add(sunLight.position, 'x', -60, 60).name('Zon X');
+  gui.add(sunLight.position, 'y', 1, 60).name('Zon Y');
 
   const loader = new GLTFLoader();
   loader.load(
@@ -139,6 +150,22 @@ onMounted(() => {
   controls.target.set(0, highestPoint + 1, 0);
   camera.position.set(0, highestPoint + 40, 65);
   controls.update();
+
+  // dat.gui camera-instellingen
+  const cameraSettings = {
+    afstand: camera.position.distanceTo(controls.target),
+  };
+  const cameraFolder = gui.addFolder('Camera');
+  cameraFolder.add(controls, 'autoRotate').name('Auto draaien');
+  cameraFolder.add(controls, 'autoRotateSpeed', 0.1, 5).name('Draaisnelheid');
+  cameraFolder
+    .add(cameraSettings, 'afstand', controls.minDistance, controls.maxDistance)
+    .name('Afstand')
+    .onChange((afstand) => {
+      const richting = camera.position.clone().sub(controls.target);
+      camera.position.copy(controls.target).add(richting.setLength(afstand));
+    });
+  cameraFolder.open();
 
   terrainPositions.needsUpdate = true;
   terrainGeometry.rotateX(-Math.PI / 2);
@@ -267,6 +294,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   isUnmounted = true;
+  gui?.destroy();
   window.removeEventListener('resize', resize);
   if (handleFlowerClick) {
     renderer.domElement.removeEventListener('click', handleFlowerClick);
