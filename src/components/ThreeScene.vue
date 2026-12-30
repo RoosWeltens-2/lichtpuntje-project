@@ -102,17 +102,18 @@ onMounted(() => {
   controls.rotateSpeed = 0.6;
   controls.zoomSpeed = 0.8;
   controls.enablePan = false;
-  controls.minDistance = 12;
-  controls.maxDistance = 120;
+  controls.minDistance = 25;
+  controls.maxDistance = 60;
+  // niet van bovenaf kunnen kijken: minstens ~65° vanaf de verticale as
+  controls.minPolarAngle = THREE.MathUtils.degToRad(65);
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
 
   const terrain = createTerrain();
   scene.add(terrain);
 
-  // Box3 is een denkbeeldige doos rond het terrein: de bovenkant is het hoogste punt
-  const highestPoint = new THREE.Box3().setFromObject(terrain).max.y;
-  controls.target.set(0, highestPoint + 1, 0);
-  camera.position.set(0, highestPoint + 40, 65);
+  // op ooghoogte over de bloemen naar de heuvels kijken
+  controls.target.set(0, 5, 0);
+  camera.position.set(0, 6, 52);
   controls.update();
 
   // dat.gui camera-instellingen
@@ -217,8 +218,21 @@ onMounted(() => {
 
   window.addEventListener('resize', resize);
 
+  // De camera blijft altijd minstens zo hoog boven de grond
+  const minCameraHeight = 2;
+
   function animate(now) {
     controls.update();
+
+    // Hoe hoog is de grond recht onder de camera? Zit de camera te laag,
+    // dan duwen we ze omhoog en laten we ze opnieuw naar het kijkpunt kijken.
+    const groundHeight = getTerrainHeight(camera.position.x, camera.position.z);
+    const minY = groundHeight + minCameraHeight;
+    if (camera.position.y < minY) {
+      camera.position.y = minY;
+      camera.lookAt(controls.target);
+    }
+
     updateLighting(camera);
     updateBloomEffects(now);
     renderer.render(scene, camera);
