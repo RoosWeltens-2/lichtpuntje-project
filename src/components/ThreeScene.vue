@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bloomFlower, disposeBloomEffects, updateBloomEffects } from './bloom.js';
 import { createFlower } from './flower.js';
 import { setupLighting } from './lighting.js';
+import { createTerrain, getTerrainHeight, rocks } from './terrain.js';
 import * as dat from 'dat.gui';
 
 const canvas = ref(null);
@@ -105,48 +106,11 @@ onMounted(() => {
   controls.maxDistance = 120;
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
 
-  const terrainSize = 180;
-  const terrainSegments = 192;
-  const terrainGeometry = new THREE.PlaneGeometry(
-    terrainSize,
-    terrainSize,
-    terrainSegments,
-    terrainSegments,
-  );
-  const terrainPositions = terrainGeometry.attributes.position;
-  const terrainHeights = new Float32Array(terrainPositions.count);
+  const terrain = createTerrain();
+  scene.add(terrain);
 
-  const hills = [
-    { x: -24, z: -12, height: 17, width: 16 },
-    { x: 3, z: -34, height: 22, width: 16 },
-    { x: 31, z: -12, height: 17, width: 16 },
-    { x: -28, z: 18, height: 16, width: 16 },
-    { x: 10, z: 36, height: 16, width: 19 },
-  ];
-
-  function getTerrainHeight(x, z) {
-    const rollingGround = 0.8 * Math.sin(x * 0.055) * Math.cos(z * 0.05);
-    const hillHeight = hills.reduce((height, hill) => {
-      const distanceX = (x - hill.x) / hill.width;
-      const distanceZ = (z - hill.z) / hill.width;
-      return height + hill.height * Math.exp(-0.5 * (distanceX ** 2 + distanceZ ** 2));
-    }, 0);
-
-    return rollingGround + hillHeight;
-  }
-
-  for (let index = 0; index < terrainPositions.count; index += 1) {
-    const x = terrainPositions.getX(index);
-    const z = terrainPositions.getY(index);
-    const height = getTerrainHeight(x, z);
-    terrainPositions.setZ(index, height);
-    terrainHeights[index] = height;
-  }
-
-  const highestPoint = terrainHeights.reduce(
-    (highest, height) => Math.max(highest, height),
-    -Infinity,
-  );
+  // Box3 is een denkbeeldige doos rond het terrein: de bovenkant is het hoogste punt
+  const highestPoint = new THREE.Box3().setFromObject(terrain).max.y;
   controls.target.set(0, highestPoint + 1, 0);
   camera.position.set(0, highestPoint + 40, 65);
   controls.update();
@@ -167,40 +131,6 @@ onMounted(() => {
     });
   cameraFolder.open();
 
-  terrainPositions.needsUpdate = true;
-  terrainGeometry.rotateX(-Math.PI / 2);
-  terrainGeometry.computeVertexNormals();
-
-  const lowlandColor = new THREE.Color('#789c59');
-  const hilltopColor = new THREE.Color('#a6c76d');
-  const terrainColor = new THREE.Color();
-  const terrainColors = new Float32Array(terrainPositions.count * 3);
-
-  for (let index = 0; index < terrainPositions.count; index += 1) {
-    terrainColor.copy(lowlandColor).lerp(
-      hilltopColor,
-      THREE.MathUtils.smoothstep(terrainHeights[index], 1, 18),
-    );
-    terrainColor.toArray(terrainColors, index * 3);
-  }
-
-  terrainGeometry.setAttribute(
-    'color',
-    new THREE.BufferAttribute(terrainColors, 3),
-  );
-
-  const ground = new THREE.Mesh(
-    terrainGeometry,
-    new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      roughness: 0.95,
-      vertexColors: true,
-    }),
-  );
-  ground.castShadow = true;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
   const flowerColors = ['#f3c6d6', '#e4d0f0', '#f4dfad', '#d2e8d7', '#f2cdbd'];
   const flowers = new THREE.Group();
   const flowerPlacements = [];
@@ -210,9 +140,14 @@ onMounted(() => {
     placementAttempts += 1;
     const x = (Math.random() - 0.5) * 56;
     const z = Math.random() * 40;
-    const y = getTerrainHeight(x, -z);
+    const y = getTerrainHeight(x, z);
 
-    if (y > 18) {
+    // Houd 1 extra afstand, zodat ook de bladeren de rots niet raken
+    const isInRock = rocks.some(
+      (rock) => Math.hypot(rock.x - x, rock.z - z) < rock.radius + 1,
+    );
+
+    if (isInRock) {
       continue;
     }
 
@@ -313,7 +248,7 @@ onUnmounted(() => {
       id="scene"
       ref="canvas"
       tabindex="0"
-      aria-label="Een groen landschap met glooiende heuvels. Sleep om rond te kijken en scroll om in of uit te zoomen."
+      aria-label="Een lila en roze landschap met zachte, glooiende heuvels. Sleep om rond te kijken en scroll om in of uit te zoomen."
     ></canvas>
     <p class="label">Sleep om rond te kijken · Scroll om in of uit te zoomen</p>
   </main>
