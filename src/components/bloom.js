@@ -4,15 +4,16 @@ import { createPetalQuaternion } from './flower.js';
 const openingFlowers = new WeakSet();
 const animationDuration = 2000;
 const glowColor = '#FFDB79';
-const petalGlowIntensity = 0.15;
+const petalGlowIntensity = 0.2;
 const heartGlowIntensity = 0.9;
-const heartLightIntensity = 2.5;
+const glowSpriteSize = 1.5;
 const fireflyCount = 10;
 const activeBloomEffects = new Set();
 let fireflyTexture;
 let fireflyMaterial;
+let glowSpriteMaterial;
 
-function getFireflyMaterial() {
+function getFireflyTexture() {
   if (!fireflyTexture) {
     const size = 16;
     const data = new Uint8Array(size * size * 4);
@@ -39,11 +40,15 @@ function getFireflyMaterial() {
     fireflyTexture.needsUpdate = true;
   }
 
+  return fireflyTexture;
+}
+
+function getFireflyMaterial() {
   if (!fireflyMaterial) {
     fireflyMaterial = new THREE.PointsMaterial({
       color: glowColor,
       size: 0.32,
-      map: fireflyTexture,
+      map: getFireflyTexture(),
       transparent: true,
       opacity: 0.95,
       alphaTest: 0.01,
@@ -57,7 +62,34 @@ function getFireflyMaterial() {
   return fireflyMaterial;
 }
 
-function createFireflies(flower, startTime, heartLight) {
+// Alle bloemen delen dit ene materiaal
+function getGlowSpriteMaterial() {
+  if (!glowSpriteMaterial) {
+    glowSpriteMaterial = new THREE.SpriteMaterial({
+      color: '#ffa63d',
+      map: getFireflyTexture(),
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+  }
+
+  return glowSpriteMaterial;
+}
+
+// Zachte lichtvlek in de bloem. Veel lichter voor de computer dan een echte lamp.
+function createGlowSprite(flower) {
+  const glowSprite = new THREE.Sprite(getGlowSpriteMaterial());
+  glowSprite.name = 'flower-glow';
+  glowSprite.position.y = 1.1;
+  glowSprite.scale.setScalar(0.001); // bijna 0, groeit tijdens het openbloeien
+  // Klikken gaan door de vlek heen, zodat je de bloem erachter kan aanklikken
+  glowSprite.raycast = () => {};
+  flower.add(glowSprite);
+  return glowSprite;
+}
+
+function createFireflies(flower, startTime, glowSprite) {
   const positions = new Float32Array(fireflyCount * 3);
   const colors = new Float32Array(fireflyCount * 3);
   const angles = new Float32Array(fireflyCount);
@@ -95,7 +127,7 @@ function createFireflies(flower, startTime, heartLight) {
     colorAttribute,
     geometry,
     points,
-    heartLight,
+    glowSprite,
     animationFrameId: null,
   };
 }
@@ -157,12 +189,9 @@ export function bloomFlower(flower) {
     heartMaterial.emissiveIntensity = 0;
   }
 
-  const heartLight = new THREE.PointLight(glowColor, 0, 7, 2);
-  heartLight.position.set(0, 0.99, 0);
-  flower.add(heartLight);
-
+  const glowSprite = createGlowSprite(flower);
   const startTime = performance.now();
-  const bloomEffect = createFireflies(flower, startTime, heartLight);
+  const bloomEffect = createFireflies(flower, startTime, glowSprite);
   activeBloomEffects.add(bloomEffect);
 
   function animate(now) {
@@ -180,7 +209,7 @@ export function bloomFlower(flower) {
     if (heartMaterial?.emissive) {
       heartMaterial.emissiveIntensity = heartGlowIntensity * easedProgress;
     }
-    heartLight.intensity = heartLightIntensity * easedProgress;
+    glowSprite.scale.setScalar(Math.max(0.001, glowSpriteSize * easedProgress));
 
     if (progress < 1) {
       bloomEffect.animationFrameId = requestAnimationFrame(animate);
@@ -229,12 +258,14 @@ export function disposeBloomEffects() {
 
     effect.points.removeFromParent();
     effect.geometry.dispose();
-    effect.heartLight.removeFromParent();
+    effect.glowSprite.removeFromParent();
   });
   activeBloomEffects.clear();
 
   fireflyMaterial?.dispose();
+  glowSpriteMaterial?.dispose();
   fireflyTexture?.dispose();
   fireflyMaterial = undefined;
+  glowSpriteMaterial = undefined;
   fireflyTexture = undefined;
 }

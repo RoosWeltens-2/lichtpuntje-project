@@ -20,6 +20,11 @@ let resize;
 let handleFlowerClick;
 let isUnmounted = false;
 
+// Willekeurig getal tussen min en max, maar na elke herlaadbeurt dezelfde reeks
+function randomBetween(min, max) {
+  return min + THREE.MathUtils.seededRandom() * (max - min);
+}
+
 function disposeResources(root) {
   root.traverse((object) => {
     object.geometry?.dispose();
@@ -145,7 +150,7 @@ onMounted(() => {
   });
 
   const flowerColors = ['#ffb3a1', '#ffbf9b', '#ffaeb4', '#ffcb9e', '#f9b0c6'];
-  const flowerCount = 20;
+  const flowerCount = 50;
   const flowerSpacing = 5.5;
   const flowers = new THREE.Group();
 
@@ -162,13 +167,20 @@ onMounted(() => {
     }
 
     const flower = createFlower({
-      petalColor: flowerColors[Math.floor(Math.random() * flowerColors.length)],
-      scale: THREE.MathUtils.randFloat(3.2, 3.7),
+      petalColor: flowerColors[Math.floor(randomBetween(0, flowerColors.length))],
+      scale: randomBetween(3.2, 3.7),
     });
     flower.position.set(x, getTerrainHeight(x, z), z);
-    flower.rotation.y = Math.random() * Math.PI * 2;
+    flower.rotation.y = randomBetween(0, Math.PI * 2);
+    // Vaste id in de volgorde van plaatsen: "flower-1", "flower-2", ...
+    flower.userData.id = `flower-${flowers.children.length + 1}`;
     flowers.add(flower);
   }
+
+  // LET OP: verander later niets meer aan het startgetal (2027), de afstanden,
+  // het gebied of de rotsen. Anders verspringen de bloemen en vindt
+  // een ontvanger zijn bloem niet meer terug.
+  THREE.MathUtils.seededRandom(2027);
 
   // Eerst drie bloemen vooraan in beeld
   placeFlower(-6.5, 41);
@@ -177,7 +189,7 @@ onMounted(() => {
 
   // Daarna willekeurige plaatsen proberen tot er genoeg bloemen staan
   for (let attempt = 0; attempt < 5000 && flowers.children.length < flowerCount; attempt += 1) {
-    placeFlower(THREE.MathUtils.randFloat(-30, 30), THREE.MathUtils.randFloat(-4, 34));
+    placeFlower(randomBetween(-40, 40), randomBetween(-24, 38));
   }
 
   if (flowers.children.length < flowerCount) {
