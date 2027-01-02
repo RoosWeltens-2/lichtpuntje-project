@@ -132,54 +132,50 @@ onMounted(() => {
     });
   cameraFolder.open();
 
-  const flowerColors = ['#f3c6d6', '#e4d0f0', '#f4dfad', '#d2e8d7', '#f2cdbd'];
+  const flowerColors = ['#ffb3a1', '#ffbf9b', '#ffaeb4', '#ffcb9e', '#f9b0c6'];
+  const flowerCount = 20;
+  const flowerSpacing = 5.5;
   const flowers = new THREE.Group();
-  const flowerPlacements = [];
-  let placementAttempts = 0;
 
-  while (flowerPlacements.length < 20 && placementAttempts < 5000) {
-    placementAttempts += 1;
-    const x = (Math.random() - 0.5) * 56;
-    const z = Math.random() * 40;
-    const y = getTerrainHeight(x, z);
-
-    // Houd 1 extra afstand, zodat ook de bladeren de rots niet raken
-    const isInRock = rocks.some(
-      (rock) => Math.hypot(rock.x - x, rock.z - z) < rock.radius + 1,
+  // Zet een bloem op (x, z), maar alleen als daar genoeg plaats is
+  function placeFlower(x, z) {
+    const isNearRock = rocks.some(
+      (rock) => Math.hypot(rock.x - x, rock.z - z) < rock.radius + 2,
     );
-
-    if (isInRock) {
-      continue;
+    const isNearFlower = flowers.children.some(
+      ({ position }) => Math.hypot(position.x - x, position.z - z) < flowerSpacing,
+    );
+    if (isNearRock || isNearFlower) {
+      return;
     }
 
-    const scale = 1.6 + Math.random() * 0.2;
-    const spacing = 4.5;
-    const overlaps = flowerPlacements.some(
-      (position) => Math.hypot(position.x - x, position.z - z) < spacing,
-    );
-
-    if (overlaps) {
-      continue;
-    }
-
-    flowerPlacements.push({ x, z });
     const flower = createFlower({
       petalColor: flowerColors[Math.floor(Math.random() * flowerColors.length)],
-      scale,
+      scale: THREE.MathUtils.randFloat(3.2, 3.7),
     });
-    flower.position.set(x, y, z);
+    flower.position.set(x, getTerrainHeight(x, z), z);
     flower.rotation.y = Math.random() * Math.PI * 2;
     flowers.add(flower);
   }
 
-  if (flowerPlacements.length < 20) {
+  // Eerst drie bloemen vooraan in beeld
+  placeFlower(-6.5, 41);
+  placeFlower(7.5, 39);
+  placeFlower(-1.5, 33);
+
+  // Daarna willekeurige plaatsen proberen tot er genoeg bloemen staan
+  for (let attempt = 0; attempt < 5000 && flowers.children.length < flowerCount; attempt += 1) {
+    placeFlower(THREE.MathUtils.randFloat(-30, 30), THREE.MathUtils.randFloat(-4, 34));
+  }
+
+  if (flowers.children.length < flowerCount) {
     console.error('Kon niet alle bloemen op genoeg afstand van elkaar plaatsen.');
   }
 
+  // Geen receiveShadow: schaduw op de gebogen blaadjes geeft lelijke streepjes
   flowers.traverse((object) => {
     if (object.isMesh) {
       object.castShadow = true;
-      object.receiveShadow = true;
     }
   });
   scene.add(flowers);

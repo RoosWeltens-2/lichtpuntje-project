@@ -4,9 +4,9 @@ import { createPetalQuaternion } from './flower.js';
 const openingFlowers = new WeakSet();
 const animationDuration = 2000;
 const glowColor = '#FFDB79';
-const petalGlowIntensity = 0.08;
+const petalGlowIntensity = 0.15;
 const heartGlowIntensity = 0.9;
-const heartLightIntensity = 0.8;
+const heartLightIntensity = 2.5;
 const fireflyCount = 10;
 const activeBloomEffects = new Set();
 let fireflyTexture;
@@ -100,6 +100,27 @@ function createFireflies(flower, startTime, heartLight) {
   };
 }
 
+// Berekent per blaadje de begin- en einddraaiing.
+// degrees: 0 = recht omhoog, 90 = plat naar buiten
+function createOpenAnimations(leaves, degrees) {
+  const tilt = THREE.MathUtils.degToRad(degrees);
+
+  return leaves.map((leaf, index) => {
+    const angle = (index / leaves.length) * Math.PI * 2;
+    const openDirection = new THREE.Vector3(
+      Math.cos(angle) * Math.sin(tilt),
+      Math.cos(tilt),
+      Math.sin(angle) * Math.sin(tilt),
+    );
+
+    return {
+      leaf,
+      start: leaf.quaternion.clone(),
+      end: createPetalQuaternion(angle, openDirection),
+    };
+  });
+}
+
 export function bloomFlower(flower) {
   if (openingFlowers.has(flower)) {
     return;
@@ -112,21 +133,12 @@ export function bloomFlower(flower) {
 
   openingFlowers.add(flower);
 
-  const animations = petals.map((petal, index) => {
-    const angle = (index / petals.length) * Math.PI * 2;
-    const tilt = THREE.MathUtils.degToRad(60);
-    const openDirection = new THREE.Vector3(
-      Math.cos(angle) * Math.sin(tilt),
-      Math.cos(tilt),
-      Math.sin(angle) * Math.sin(tilt),
-    );
-
-    return {
-      petal,
-      start: petal.quaternion.clone(),
-      end: createPetalQuaternion(angle, openDirection),
-    };
-  });
+  const sepals = flower.children.filter((child) => /^sepal-\d+$/.test(child.name));
+  // De kelkblaadjes buigen verder open, anders steken ze door de bloemblaadjes
+  const animations = [
+    ...createOpenAnimations(petals, 60),
+    ...createOpenAnimations(sepals, 95),
+  ];
 
   const petalMaterials = new Set(
     petals.flatMap((petal) => (
@@ -145,7 +157,7 @@ export function bloomFlower(flower) {
     heartMaterial.emissiveIntensity = 0;
   }
 
-  const heartLight = new THREE.PointLight(glowColor, 0, 3.5, 2);
+  const heartLight = new THREE.PointLight(glowColor, 0, 7, 2);
   heartLight.position.set(0, 0.99, 0);
   flower.add(heartLight);
 
@@ -157,8 +169,8 @@ export function bloomFlower(flower) {
     const progress = Math.min((now - startTime) / animationDuration, 1);
     const easedProgress = progress * progress * (3 - 2 * progress);
 
-    animations.forEach(({ petal, start, end }) => {
-      petal.quaternion.slerpQuaternions(start, end, easedProgress);
+    animations.forEach(({ leaf, start, end }) => {
+      leaf.quaternion.slerpQuaternions(start, end, easedProgress);
     });
     petalMaterials.forEach((material) => {
       if (material.emissive) {
