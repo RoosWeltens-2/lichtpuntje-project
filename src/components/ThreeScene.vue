@@ -264,6 +264,5 @@ onUnmounted(() => {
       tabindex="0"
       aria-label="Een lila en roze landschap met zachte, glooiende heuvels. Sleep om rond te kijken en scroll om in of uit te zoomen."
     ></canvas>
-    <p class="label">Sleep om rond te kijken · Scroll om in of uit te zoomen</p>
   </main>
 </template>
