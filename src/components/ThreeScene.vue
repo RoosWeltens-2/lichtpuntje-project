@@ -56,6 +56,8 @@ onMounted(() => {
   gui.add(sunLight, 'intensity', 0, 5).name('Zon sterkte');
   gui.add(sunLight.position, 'x', -60, 60).name('Zon X');
   gui.add(sunLight.position, 'y', 1, 60).name('Zon Y');
+  gui.add(sunLight.position, 'z', -60, 60).name('Zon Z');
+  gui.add(scene.fog, 'density', 0, 0.02, 0.0001).name('Mist');
 
   const loader = new GLTFLoader();
   loader.load(
@@ -123,7 +125,7 @@ onMounted(() => {
   const cameraFolder = gui.addFolder('Camera');
   cameraFolder.add(controls, 'autoRotate').name('Auto draaien');
   cameraFolder.add(controls, 'autoRotateSpeed', 0.1, 5).name('Draaisnelheid');
-  cameraFolder
+  const afstandSchuifje = cameraFolder
     .add(cameraSettings, 'afstand', controls.minDistance, controls.maxDistance)
     .name('Afstand')
     .onChange((afstand) => {
@@ -131,6 +133,16 @@ onMounted(() => {
       camera.position.copy(controls.target).add(richting.setLength(afstand));
     });
   cameraFolder.open();
+
+  // Schuifje "Afstand" laten meebewegen als de bezoeker zoomt
+  controls.addEventListener('change', () => {
+    const afstand = camera.position.distanceTo(controls.target);
+    // Bij gewoon draaien blijft de afstand gelijk en hoeft er niets te gebeuren
+    if (Math.abs(afstand - cameraSettings.afstand) > 0.001) {
+      cameraSettings.afstand = afstand;
+      afstandSchuifje.updateDisplay();
+    }
+  });
 
   const flowerColors = ['#ffb3a1', '#ffbf9b', '#ffaeb4', '#ffcb9e', '#f9b0c6'];
   const flowerCount = 20;
